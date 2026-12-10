@@ -1,69 +1,37 @@
-# React + TypeScript + Vite
+# uberli Secret
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Einmal-Links für Geheimnisse: Der Text wird im Browser verschlüsselt, der Server speichert nur den verschlüsselten Wert in Cosmos DB und löscht ihn beim ersten Abruf. Der Schlüssel steht im Link nach dem `#` und erreicht den Server nie.
 
-Currently, two official plugins are available:
+Frontend und API laufen in einer Next.js-App (vorher getrennt in `uberli-secret-app` und `uberli-secret-api`).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Stack
 
-## Expanding the ESLint configuration
+Next.js 16 (App Router), React 19, MUI 7, TypeScript 6, Node 24, Azure Cosmos DB. Muster 2 der Architektur-Leitplanken.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Befehle
 
-```js
-export default tseslint.config([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      ...tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      ...tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      ...tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+cp .env.example .env.local   # Cosmos-Zugang eintragen
+npm ci
+npm run dev                  # http://localhost:3000
+npm run check                # Lint, Typecheck, Tests, Build wie in der CI
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Routen
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+| Route | Zweck |
+| --- | --- |
+| `/` | Geheimnis eingeben und Link erzeugen |
+| `/<id>#<key>` | Geheimnis einmalig anzeigen |
+| `POST /api/secret` | verschlüsselten Wert speichern, optional `ttlSeconds` (min. 60) |
+| `GET /api/secret/<id>` | Wert einmalig abrufen und löschen; 60 Abrufe pro Minute und IP |
+| `/healthz` | Healthcheck ohne Datenbank |
+| `/docs`, `/openapi.json`, `/openapi.yaml` | API-Doku; in Produktion nur mit `DOCS_KEY` (`?key=` oder Header `X-Docs-Key`) |
 
-export default tseslint.config([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+## Deployment
+
+`deploy.yml` baut das Standalone-Bundle und deployt es auf Azure App Service (Linux, Node 24, Startbefehl `node server.js`). Voraussetzungen:
+
+- Repository-Variable `AZURE_WEBAPP_NAME` (ohne sie wird der Deploy übersprungen), optional `APP_URL` für den Smoke-Test
+- Secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` mit einer Federated Credential für dieses Repository
+- App Settings: die Cosmos-Variablen aus `.env.example`, `DOCS_KEY`, `SCM_DO_BUILD_DURING_DEPLOYMENT=false`
